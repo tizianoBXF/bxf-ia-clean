@@ -8,12 +8,14 @@ from typing import Dict, Any, Optional
 from wiki_bf import normalize_item_name
 
 DEFAULT_VALORES_PATH = os.getenv("VALORES_PATH", "valores.json")
+VALORES_FUENTE = "bloxfruitsvalues.com"
 
 
 def _default_payload() -> Dict[str, Any]:
     return {
         "_actualizado": None,
         "_estado_sync": "sin_sincronizar",
+        "_fuente": VALORES_FUENTE,
         "items": {},
     }
 
@@ -40,6 +42,7 @@ def save_valores_atomic(data: Dict[str, Any], path: str = DEFAULT_VALORES_PATH) 
     payload = {
         "_actualizado": datetime.now(timezone.utc).isoformat(),
         "_estado_sync": data.get("_estado_sync", "ok"),
+        "_fuente": VALORES_FUENTE,
         "items": data.get("items", {}),
     }
 
@@ -71,6 +74,7 @@ def set_item_value(
     items[normalized] = {
         "valor": value_text.strip(),
         "demanda": (demand or "no_especificada").strip(),
+        "fuente": VALORES_FUENTE,
         "actualizado": datetime.now(timezone.utc).isoformat(),
     }
     data["_estado_sync"] = "actualizado_manual"
