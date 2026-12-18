@@ -2,8 +2,8 @@ import os
 import discord
 from discord.ext import commands
 
-from valores_sync import get_item_value, set_item_value, load_valores
-from wiki_bf import fetch_wiki_summary, normalize_item_name
+from valores_sync import get_item_value, set_item_value, load_valores, VALORES_FUENTE
+from wiki_bf import fetch_how_to_get, normalize_item_name
 
 TOKEN = (os.getenv("DISCORD_TOKEN") or "").strip()
 if not TOKEN:
@@ -25,7 +25,7 @@ async def on_ready():
 @bot.command(name="valor")
 async def cmd_valor(ctx: commands.Context, *, item: str = ""):
     if not item.strip():
-        await ctx.send("Uso: `!valor <item>` (ej: `!valor leopard` o `!valor tiger`).")
+        await ctx.send(f"Uso: `!valor <item>` (fuente: {VALORES_FUENTE}).")
         return
 
     normalized = normalize_item_name(item)
@@ -33,15 +33,17 @@ async def cmd_valor(ctx: commands.Context, *, item: str = ""):
 
     if not record:
         await ctx.send(
-            f"Sin datos verificados para **{normalized}** en `valores.json` "
+            f"Sin datos verificados para **{normalized}** en `{VALORES_FUENTE}` "
             f"(no invento valores). Usá `!setvalor {normalized} <valor>` para cargarlo."
         )
         return
 
+    fuente = record.get("fuente", VALORES_FUENTE)
     await ctx.send(
         f"**{record['item'].upper()}**\n"
         f"• Valor: {record['valor']}\n"
-        f"• Demanda: {record['demanda']}"
+        f"• Demanda: {record['demanda']}\n"
+        f"• Fuente: {fuente}"
     )
 
 
@@ -50,7 +52,9 @@ async def cmd_valor(ctx: commands.Context, *, item: str = ""):
 async def cmd_setvalor(ctx: commands.Context, item: str, *, valor: str):
     normalized = normalize_item_name(item)
     entry = set_item_value(normalized, valor)
-    await ctx.send(f"Guardado de forma atómica: **{normalized}** -> `{entry['valor']}`.")
+    await ctx.send(
+        f"Guardado de forma atómica: **{normalized}** -> `{entry['valor']}` ({entry['fuente']})."
+    )
 
 
 @cmd_setvalor.error
@@ -59,19 +63,23 @@ async def cmd_setvalor_error(ctx: commands.Context, error: commands.CommandError
         await ctx.send("Necesitás permiso de **Administrar servidor** para usar `!setvalor`.")
 
 
-@bot.command(name="wiki")
+@bot.command(name="wiki", aliases=["como"])
 async def cmd_wiki(ctx: commands.Context, *, item: str = ""):
     if not item.strip():
-        await ctx.send("Uso: `!wiki <item>`.")
+        await ctx.send("Uso: `!wiki <item>` o `!como <item>` (obtención: espadas, títulos, bosses).")
         return
 
     normalized = normalize_item_name(item)
-    summary = await fetch_wiki_summary(normalized)
-    if not summary:
-        await ctx.send(f"No pude obtener información verificada de la Wiki para **{normalized}**.")
+    info = await fetch_how_to_get(normalized)
+    if not info:
+        await ctx.send(f"No pude obtener datos de obtención en la Wiki para **{normalized}**.")
         return
 
-    await ctx.send(f"**{summary['title']}** (`{normalized}`)\n{summary['extract']}")
+    await ctx.send(
+        f"**{info['title']}** (`{normalized}`) — Obtención / Wiki\n"
+        f"{info['summary']}\n"
+        f"<{info['url']}>"
+    )
 
 
 bot.run(TOKEN)
