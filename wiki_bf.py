@@ -1,6 +1,6 @@
-valores_sync.py
 import re
 from typing import Dict, Any, Optional
+from urllib.parse import quote
 import aiohttp
 
 WIKI_API = "https://blox-fruits.fandom.com/api.php"
@@ -26,7 +26,7 @@ def normalize_item_name(raw_name: str) -> str:
     return ALIASES.get(cleaned, cleaned)
 
 
-async def fetch_wiki_summary(item_name: str, timeout_sec: int = 12) -> Optional[Dict[str, Any]]:
+async def fetch_how_to_get(item_name: str, timeout_sec: int = 12) -> Optional[Dict[str, Any]]:
     normalized = normalize_item_name(item_name)
     if not normalized:
         return None
@@ -58,10 +58,18 @@ async def fetch_wiki_summary(item_name: str, timeout_sec: int = 12) -> Optional[
             continue
         extract = (page.get("extract") or "").strip()
         if extract:
+            resolved_title = page.get("title", title)
+            wiki_url = f"https://blox-fruits.fandom.com/wiki/{quote(resolved_title.replace(' ', '_'))}"
+            sentences = re.split(r"(?<=[.!?])\s+", extract)
+            obtain_lines = [
+                s for s in sentences
+                if any(k in s.lower() for k in ("obtain", "drop", "boss", "npc", "quest", "craft", "title", "spawn", "raid", "event"))
+            ]
+            summary = " ".join(obtain_lines[:3]) if obtain_lines else extract[:700]
             return {
                 "item": normalized,
-                "title": page.get("title", title),
-                "extract": extract[:900],
+                "title": resolved_title,
+                "summary": summary[:850],
+                "url": wiki_url,
             }
     return None
-fetch_how_to_get(item_name)
